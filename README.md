@@ -1,0 +1,93 @@
+# Fermax MMS en una VM de Proxmox (recursos mínimos)
+
+Guía y scripts para ejecutar el **Software de Gestión MEET** de Fermax
+(**MMS**, Ref. 9540) en una **máquina virtual Windows mínima** sobre **Proxmox**,
+con el **dongle USB** pasado por *passthrough*, e integrarlo con **Home Assistant**.
+
+> ¿Por qué una VM y no un add-on? El MMS es una aplicación **Windows** (con MySQL y
+> Tomcat embebidos) y **necesita su dongle USB** (llave HASP con driver de Windows).
+> No se puede ejecutar en un contenedor Linux de Home Assistant. La vía correcta es
+> una **VM Windows** en el mismo Proxmox que ya aloja tu HAOS.
+
+## Qué aporta el MMS
+
+- **Central de conserjería** y gestión de la instalación MEET.
+- Alta y gestión de **dispositivos** (monitores, placas, conserjería, grupos).
+- **Control de accesos**: tarjetas **RFID** y **reconocimiento facial**.
+- **Alarmas**, mensajes, registros de **llamadas** y de **accesos**, estado **online**
+  y **registro SIP** de los dispositivos.
+- Base de datos **MySQL `fermax`** con toda la configuración, y **webhooks** de
+  eventos (apertura/tarjeta/llamada/cara/alarma).
+
+> El MMS **no** transporta audio/vídeo. Para ver/oír/abrir por SIP usa el add-on
+> [Fermax MEET SIP](https://github.com/DIAZGZA/ha_addon_fermax_meet_sip); para el
+> aviso de timbre + foto en local, [Fermax MEET Local](https://github.com/DIAZGZA/ha_addon_fermax_meet_local).
+
+## Recursos mínimos de la VM
+
+| Recurso | Mínimo | Recomendado |
+|---------|--------|-------------|
+| vCPU | 2 | 2 |
+| RAM | 2 GB | 3–4 GB |
+| Disco | 20 GB | 60 GB |
+| SO | Windows 7 **x86** | Windows 10 **x86** (32 bits) |
+| USB | 1 puerto (para el dongle) | — |
+
+El MMS es una aplicación de **32 bits**: usa una ISO de Windows **x86**. Con esto
+sobra; es un software ligero (el manual pedía Windows 7 32-bit, Dual-Core 2,5 GHz).
+
+## 1) Crear la VM
+
+En el **host Proxmox** (como root), ajusta las variables de [`create-vm.sh`](create-vm.sh)
+(ID, ISO, almacenamiento, puente) y ejecútalo:
+
+```bash
+bash create-vm.sh
+```
+
+## 2) Pasar el dongle USB a la VM
+
+En el host Proxmox, con el dongle enchufado:
+
+```bash
+lsusb                       # localiza el dongle -> VENDOR:PRODUCT (p. ej. 0529:0001)
+qm set <VMID> -usb0 host=VENDOR:PRODUCT
+```
+
+También puedes anclarlo a un **puerto físico** (`host=BUS-PORT`) para que no dependa
+del id. Arranca la VM: `qm start <VMID>`.
+
+## 3) Instalar Windows y el MMS
+
+1. Instala Windows (x86) por la consola noVNC de Proxmox.
+2. Instala el **driver del dongle** (HASP/Sentinel) y comprueba que Windows lo ve.
+3. Copia la carpeta del **MEET MANAGEMENT SOFTWARE**, ejecuta `srv_install.bat`,
+   reinicia, y abre `watchdog.exe` + `MEET MANAGEMENT SOFTWARE.exe`.
+4. Entra con el instalador (por defecto `installer` / `123456`, **cámbiala**).
+5. Pon la **IP del PC/VM** igual que la indicada en "IP DEL SOFTWARE" de cada
+   dispositivo MEET (la VM debe estar en la red de la instalación; si está en otra
+   red/ISP, usa **VPN**).
+
+## 4) Integrar con Home Assistant
+
+La VM del MMS y Home Assistant conviven en el mismo Proxmox. Formas de integrar:
+
+- **Base de datos** `fermax` (MySQL en `127.0.0.1:4406`, usuario `root`): HA puede
+  leer dispositivos, IPs, usuarios, tarjetas RFID, desvíos, registros de llamadas y
+  de accesos (sensor SQL o un pequeño puente).
+- **Webhooks del MMS** (`bin/msg.xml`, sección `redirect`): el MMS puede hacer POST
+  a una URL (apertura/tarjeta/llamada/cara/alarma) a un endpoint en HA.
+- **Eventos de la placa**: en paralelo, el add-on
+  [Fermax MEET Local](https://github.com/DIAZGZA/ha_addon_fermax_meet_local) recibe
+  la pulsación del botón y la foto directamente de la placa (puerto 9800).
+
+> Seguridad: el MMS trae MySQL con `root` sin contraseña y `--skip-grant`. Déjalo
+> accesible **solo** en la red local/VPN y, si expones algo a HA, hazlo con cuidado.
+
+---
+
+### Notas
+
+- Esto es una **guía de despliegue** (no distribuye el MMS ni Windows: usa tu
+  licencia/dongle y tu ISO de Windows).
+- Traducciones (EN/FR/IT/DE/PT) pendientes.
