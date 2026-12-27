@@ -58,6 +58,37 @@ Necesitas Windows en **x86 (32 bits)** porque el MMS es una app de 32 bits.
 > **Alternativa sin drivers**: en `create-vm.sh` cambia `--scsi0` por `--sata0` y
 > `--net0 virtio,...` por `--net0 e1000,...` (algo más lento, pero instala directo).
 
+## (Opcional) ISO con VirtIO dentro + instalación mínima
+
+Si prefieres **no** depender de un 2º CD de drivers y que la instalación sea
+**mínima y desatendida**, genera una ISO personalizada con
+[`build-iso.ps1`](build-iso.ps1): inyecta los drivers **VirtIO** dentro de tu ISO
+de Windows 10 x86 y (opcional) añade [`autounattend.xml`](autounattend.xml).
+
+**En este PC Windows, como Administrador:**
+
+```powershell
+.\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso `
+                -VirtioIso C:\isos\virtio-win.iso `
+                -OutIso    C:\isos\Win10_x86_MMS.iso `
+                -Unattended
+```
+
+Requisitos: **DISM** (incluido en Windows) y **oscdimg.exe** del
+[Windows ADK](https://learn.microsoft.com/windows-hardware/get-started/adk-install)
+(«Deployment Tools»). El script monta tu ISO, inyecta en `boot.wim` (para que el
+instalador vea el disco virtio-scsi) y en `install.wim` todos los drivers VirtIO
+**w10\x86**, copia el `autounattend.xml` si usas `-Unattended`, y reempaqueta una ISO
+arrancable (BIOS + UEFI).
+
+Ajusta en [`autounattend.xml`](autounattend.xml) la **edición** (`/IMAGE/NAME`), la
+**zona horaria**, el **usuario** y, sobre todo, la **contraseña** de ejemplo. Con la
+ISO ya con drivers, en `create-vm.sh` puedes dejar el disco **virtio-scsi** sin tocar
+nada.
+
+> No puedo descargar Windows por ti (licencia/EULA de Microsoft): el script parte de
+> **tu** ISO oficial x86 y de la ISO libre `virtio-win`.
+
 ## 1) Crear la VM
 
 En el **host Proxmox** (como root), ajusta las variables de [`create-vm.sh`](create-vm.sh)

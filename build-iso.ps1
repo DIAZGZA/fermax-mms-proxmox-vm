@@ -1,0 +1,106 @@
+<#
+.SYNOPSIS
+  Crea una Win10 x86 personalizada para la VM del MMS: inyecta los drivers VirtIO
+  dentro de la ISO (para que el instalador vea el disco virtio-scsi) y, opcionalmente,
+  añade un autounattend.xml para instalación MÍNIMA y desatendida.
+
+.DESCRIPCIÓN
+  No se distribuye Windows: parte de TU ISO oficial de Windows 10 x86 (32 bits) y de
+  la ISO 'virtio-win' (drivers libres de Red Hat). El resultado es una ISO nueva,
+  arrancable, con los drivers ya dentro (no hace falta un 2º CD en Proxmox).
+
+.REQUISITOS (en este PC Windows, como Administrador)
+  - DISM (viene con Windows).
+  - oscdimg.exe (Windows ADK -> "Deployment Tools"). El script lo busca en las rutas
+    típicas del ADK; si no está, instálalo:
+    https://learn.microsoft.com/windows-hardware/get-started/adk-install
+  - Tu ISO de Windows 10 x86  ->  https://www.microsoft.com/es-es/software-download/windows10 (Arquitectura 32 bits)
+  - ISO virtio-win -> https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+
+.EJEMPLO
+  .\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso -VirtioIso C:\isos\virtio-win.iso -OutIso C:\isos\Win10_x86_MMS.iso -Unattended
+#>
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory=$true)][string]$SourceIso,
+  [Parameter(Mandatory=$true)][string]$VirtioIso,
+  [string]$OutIso = "$PSScriptRoot\Win10_x86_MMS.iso",
+  [string]$Work = "$env:TEMP\mms_iso",
+  [switch]$Unattended,                         # copia autounattend.xml a la raíz
+  [string]$ImageName = ""                       # edición de install.wim (vacío = todas)
+)
+
+$ErrorActionPreference = "Stop"
+function Info($m){ Write-Host ">> $m" -ForegroundColor Cyan }
+
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  throw "Ejecuta PowerShell COMO ADMINISTRADOR (DISM monta imágenes)."
+}
+
+# localizar oscdimg
+$oscdimg = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\*\amd64\Oscdimg\oscdimg.exe","C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\*\x86\Oscdimg\oscdimg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $oscdimg) { throw "No encuentro oscdimg.exe. Instala el Windows ADK (Deployment Tools)." }
+Info "oscdimg: $($oscdimg.FullName)"
+
+# preparar carpetas
+if (Test-Path $Work) { Remove-Item $Work -Recurse -Force }
+$iso = Join-Path $Work "iso"; $mnt = Join-Path $Work "mnt"
+New-Item -ItemType Directory -Force -Path $iso,$mnt | Out-Null
+
+# montar y copiar la ISO de Windows
+Info "Montando ISO de Windows..."
+$srcMount = Mount-DiskImage -ImagePath (Resolve-Path $SourceIso) -PassThru
+$srcDrive = ($srcMount | Get-Volume).DriveLetter + ":"
+Info "Copiando contenido de $srcDrive a $iso ..."
+Copy-Item "$srcDrive\*" $iso -Recurse -Force
+Dismount-DiskImage -ImagePath (Resolve-Path $SourceIso) | Out-Null
+Set-ItemProperty "$iso\sources\*.wim" -Name IsReadOnly -Value $false -ErrorAction SilentlyContinue
+
+# montar virtio y reunir carpetas de drivers w10\x86
+Info "Montando virtio-win..."
+$vMount = Mount-DiskImage -ImagePath (Resolve-Path $VirtioIso) -PassThru
+$vDrive = ($vMount | Get-Volume).DriveLetter + ":"
+$driverDirs = Get-ChildItem "$vDrive" -Directory | ForEach-Object {
+  $p = Join-Path $_.FullName "w10\x86"; if (Test-Path $p) { $p }
+}
+Info ("Drivers VirtIO x86 encontrados: " + ($driverDirs.Count))
+
+function Add-Drivers($wim, $index) {
+  Info "Inyectando drivers en $([IO.Path]::GetFileName($wim)) (índice $index)..."
+  dism /Mount-Wim /WimFile:"$wim" /Index:$index /MountDir:"$mnt" | Out-Null
+  foreach ($d in $driverDirs) { dism /Image:"$mnt" /Add-Driver /Driver:"$d" /Recurse /ForceUnsigned | Out-Null }
+  dism /Unmount-Wim /MountDir:"$mnt" /Commit | Out-Null
+}
+
+# boot.wim: índice 2 = programa de instalación (necesita ver el disco virtio)
+$bootWim = "$iso\sources\boot.wim"
+Add-Drivers $bootWim 2
+
+# install.wim: la(s) edición(es)
+$instWim = "$iso\sources\install.wim"
+$indexes = @()
+if ($ImageName) {
+  $indexes = (dism /Get-WimInfo /WimFile:"$instWim" | Select-String "Índice|Index" | ForEach-Object { ($_ -split ":")[1].Trim() })
+} else {
+  $info = dism /Get-WimInfo /WimFile:"$instWim"
+  $indexes = ($info | Select-String '^\s*(Índice|Index)\s*:\s*(\d+)' | ForEach-Object { $_.Matches[0].Groups[2].Value })
+}
+foreach ($ix in $indexes) { Add-Drivers $instWim $ix }
+
+Dismount-DiskImage -ImagePath (Resolve-Path $VirtioIso) | Out-Null
+
+# autounattend opcional
+if ($Unattended) {
+  if (Test-Path "$PSScriptRoot\autounattend.xml") {
+    Copy-Item "$PSScriptRoot\autounattend.xml" "$iso\autounattend.xml" -Force
+    Info "autounattend.xml añadido (instalación mínima desatendida)."
+  } else { Write-Warning "No encontré autounattend.xml junto al script." }
+}
+
+# repack bootable (BIOS + UEFI)
+Info "Generando ISO final: $OutIso"
+$bdata = "2#p0,e,b`"$iso\boot\etfsboot.com`"#pEF,e,b`"$iso\efi\microsoft\boot\efisys.bin`""
+& $oscdimg.FullName -m -o -u2 -udfver102 -bootdata:$bdata "$iso" "$OutIso"
+
+Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
+Info "LISTO: $OutIso  (súbela a Proxmox -> local -> ISO Images y úsala en create-vm.sh)"
