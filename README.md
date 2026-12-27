@@ -36,6 +36,28 @@ con el **dongle USB** pasado por *passthrough*, e integrarlo con **Home Assistan
 El MMS es una aplicación de **32 bits**: usa una ISO de Windows **x86**. Con esto
 sobra; es un software ligero (el manual pedía Windows 7 32-bit, Dual-Core 2,5 GHz).
 
+## ¿De dónde saco la ISO de Windows?
+
+Necesitas Windows en **x86 (32 bits)** porque el MMS es una app de 32 bits.
+
+- **Windows 10 x86 (recomendado)** — es el **último** Windows con versión de 32 bits.
+  Descárgalo oficialmente de Microsoft:
+  <https://www.microsoft.com/es-es/software-download/windows10> → *Descargar ahora
+  la herramienta* (Media Creation Tool) → **Arquitectura: 32 bits (x86)** → genera la
+  ISO. Puedes instalarlo **sin activar** para probar, o activarlo con tu licencia.
+- **Windows 7 x86** — Microsoft ya **no lo distribuye** (fin de soporte 2020); solo
+  si conservas tu medio/licencia. No recomendado.
+
+**Subir la ISO a Proxmox**: *Datacenter → nodo → `local` → ISO Images → Upload*
+(o cópiala a `/var/lib/vz/template/iso/`). Usa ese nombre en `ISO=` de `create-vm.sh`.
+
+> **Drivers VirtIO**: `create-vm.sh` usa disco **virtio-scsi** y red **virtio**
+> (rápidos), que piden los drivers **VirtIO** durante la instalación. Descarga la ISO
+> `virtio-win` (<https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/>),
+> añádela como 2º CD-ROM y carga el driver de almacenamiento al elegir disco.
+> **Alternativa sin drivers**: en `create-vm.sh` cambia `--scsi0` por `--sata0` y
+> `--net0 virtio,...` por `--net0 e1000,...` (algo más lento, pero instala directo).
+
 ## 1) Crear la VM
 
 En el **host Proxmox** (como root), ajusta las variables de [`create-vm.sh`](create-vm.sh)
