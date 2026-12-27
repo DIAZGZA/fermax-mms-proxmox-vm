@@ -18,7 +18,11 @@
   - ISO virtio-win -> https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
 
 .EJEMPLO
-  .\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso -VirtioIso C:\isos\virtio-win.iso -OutIso C:\isos\Win10_x86_MMS.iso -Unattended
+  # Solo VirtIO + instalación mínima:
+  .\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso -VirtioIso C:\isos\virtio-win.iso -Unattended
+
+  # Todo auto: VirtIO + instalación mínima + MMS/dongle/OpenVPN (deja los ficheros en payload\):
+  .\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso -VirtioIso C:\isos\virtio-win.iso -Unattended -Payload
 #>
 [CmdletBinding()]
 param(
@@ -27,6 +31,8 @@ param(
   [string]$OutIso = "$PSScriptRoot\Win10_x86_MMS.iso",
   [string]$Work = "$env:TEMP\mms_iso",
   [switch]$Unattended,                         # copia autounattend.xml a la raíz
+  [switch]$Payload,                             # inyecta payload/ ($OEM$) + auto-instalación
+  [string]$PayloadDir = "$PSScriptRoot\payload",
   [string]$ImageName = ""                       # edición de install.wim (vacío = todas)
 )
 
@@ -95,6 +101,30 @@ if ($Unattended) {
     Copy-Item "$PSScriptRoot\autounattend.xml" "$iso\autounattend.xml" -Force
     Info "autounattend.xml añadido (instalación mínima desatendida)."
   } else { Write-Warning "No encontré autounattend.xml junto al script." }
+}
+
+# payload de auto-instalación (MMS, dongle, OpenVPN) vía $OEM$
+if ($Payload) {
+  if (-not $Unattended) {
+    Write-Warning "Con -Payload conviene -Unattended (SetupComplete.cmd se ejecuta igual, pero la instalación no será desatendida)."
+  }
+  # $OEM$ en \sources es copiado por Setup desde medio DVD.
+  $oem   = Join-Path $iso "sources\`$OEM`$"
+  $oemC  = Join-Path $oem "`$1\MMS_Setup"       # -> C:\MMS_Setup
+  $oemWin= Join-Path $oem "`$`$\Setup\Scripts"  # -> C:\Windows\Setup\Scripts
+  New-Item -ItemType Directory -Force -Path $oemC,$oemWin | Out-Null
+
+  # SetupComplete.cmd (lo ejecuta Windows Setup al terminar, como SYSTEM)
+  $sc = "$PSScriptRoot\scripts\SetupComplete.cmd"
+  if (Test-Path $sc) { Copy-Item $sc (Join-Path $oemWin "SetupComplete.cmd") -Force }
+  else { Write-Warning "Falta scripts\SetupComplete.cmd; la auto-instalación no se ejecutará." }
+
+  # contenido de payload\ -> C:\MMS_Setup\ (MMS, dongle, openvpn, perfiles...)
+  if (Test-Path $PayloadDir) {
+    Copy-Item (Join-Path $PayloadDir "*") $oemC -Recurse -Force -ErrorAction SilentlyContinue
+    $n = (Get-ChildItem $oemC -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+    Info "Payload inyectado en C:\MMS_Setup (ficheros: $n). Revisa que estén MMS/dongle/OpenVPN."
+  } else { Write-Warning "No existe $PayloadDir" }
 }
 
 # repack bootable (BIOS + UEFI)

@@ -1,2 +1,14 @@
 .DS_Store
 *.log
+
+# Payload local (software con licencia): NO subir binarios ni perfiles/certs
+payload/mms/*
+payload/dongle/*
+payload/openvpn/*.msi
+payload/openvpn/*.exe
+payload/openvpn/client/*
+payload/openvpn/server/*
+!payload/**/.gitkeep
+!payload/**/README.txt
+# ISOs generadas
+*.iso

@@ -117,6 +117,37 @@ nada.
 > No puedo descargar Windows por ti (licencia/EULA de Microsoft): el script parte de
 > **tu** ISO oficial x86 y de la ISO libre `virtio-win`.
 
+### ISO «todo en uno» (VirtIO + MMS + dongle + OpenVPN, autoinstalable)
+
+Puedes ir un paso más allá y que la ISO, además de los drivers VirtIO y la
+instalación mínima, **instale sola** el MMS, el driver del dongle y OpenVPN
+(cliente **y** servidor). Deja tus ficheros en la carpeta
+[`payload/`](payload/README.md) y añade `-Payload`:
+
+```powershell
+.\build-iso.ps1 -SourceIso C:\isos\Win10_x86.iso `
+                -VirtioIso C:\isos\virtio-win.iso `
+                -OutIso    C:\isos\Win10_x86_MMS.iso `
+                -Unattended -Payload
+```
+
+El script mete tu `payload/` en la ISO (`$OEM$` → `C:\MMS_Setup`) y Windows, al
+terminar de instalarse, ejecuta [`scripts/SetupComplete.cmd`](scripts/SetupComplete.cmd)
+que instala en silencio: **driver del dongle → OpenVPN (servicio en manual, con tus
+perfiles cliente/servidor) → MMS** (`srv_install.bat` o `setup.exe`).
+
+Qué poner en `payload/` (software con licencia; **no** se sube a GitHub):
+
+| Carpeta | Contenido |
+|---------|-----------|
+| `payload/mms/` | El MEET MANAGEMENT SOFTWARE (idealmente con `srv_install.bat`). |
+| `payload/dongle/` | El driver del dongle USB (HASP/Sentinel): `.exe` o `.msi`. |
+| `payload/openvpn/` | `openvpn-*.msi` + perfiles en `client/` y config en `server/`. |
+
+> Recuerda: el **dongle** es USB físico → pásalo por **USB passthrough** a la VM
+> (`qm set <VMID> -usb0 host=VENDOR:PRODUCT`). Y revisa `C:\MMS_Setup\setup.log` en la
+> VM si algún instalador necesita otros modificadores silenciosos.
+
 ## 1) Crear la VM
 
 En el **host Proxmox** (como root), ajusta las variables de [`create-vm.sh`](create-vm.sh)
