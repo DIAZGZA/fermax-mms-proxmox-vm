@@ -10,5 +10,6 @@ payload/openvpn/client/*
 payload/openvpn/server/*
 !payload/**/.gitkeep
 !payload/**/README.txt
+!payload/**/*.example
 # ISOs generadas
 *.iso
