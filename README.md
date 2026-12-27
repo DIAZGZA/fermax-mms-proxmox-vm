@@ -51,12 +51,40 @@ Necesitas Windows en **x86 (32 bits)** porque el MMS es una app de 32 bits.
 **Subir la ISO a Proxmox**: *Datacenter → nodo → `local` → ISO Images → Upload*
 (o cópiala a `/var/lib/vz/template/iso/`). Usa ese nombre en `ISO=` de `create-vm.sh`.
 
-> **Drivers VirtIO**: `create-vm.sh` usa disco **virtio-scsi** y red **virtio**
-> (rápidos), que piden los drivers **VirtIO** durante la instalación. Descarga la ISO
-> `virtio-win` (<https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/>),
-> añádela como 2º CD-ROM y carga el driver de almacenamiento al elegir disco.
+### Drivers VirtIO (método de 2 CD, recomendado)
+
+`create-vm.sh` usa disco **virtio-scsi** y red **virtio** (rápidos), que piden los
+drivers **VirtIO** durante la instalación. La forma más sencilla es montar la ISO
+`virtio-win` como **2º CD** y cargar el driver al elegir disco. No necesitas ADK ni
+generar una ISO personalizada.
+
+**Descargar `virtio-win.iso`** (ISO libre de Red Hat):
+
+```
+https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+```
+
+(última versión: `.../latest-virtio/virtio-win.iso`). **Truco**: en Proxmox la puedes
+bajar directa al host en *Datacenter → nodo → `local` → ISO Images → **Download from
+URL*** (pega la URL → *Query URL* → *Download*), más rápido que pasar por tu PC.
+
+**Añadir el 2º CD a la VM** (tras `create-vm.sh`):
+
+```bash
+qm set <VMID> -ide3 local:iso/virtio-win.iso,media=cdrom
+```
+
+**Durante la instalación de Windows**, en «¿Dónde instalar?» no verás el disco
+(es virtio-scsi):
+
+1. **Cargar controlador → Examinar** → CD de virtio-win → `vioscsi\w10\x86` → Aceptar.
+2. (Opcional) carga también `NetKVM\w10\x86` para la red.
+3. Selecciona el disco y continúa. Ya en Windows, instala el resto con
+   `virtio-win-gt-x86.msi`. Después puedes quitar los dos CD.
+
 > **Alternativa sin drivers**: en `create-vm.sh` cambia `--scsi0` por `--sata0` y
-> `--net0 virtio,...` por `--net0 e1000,...` (algo más lento, pero instala directo).
+> `--net0 virtio,...` por `--net0 e1000,...` (algo más lento, pero instala directo
+> sin cargar ningún driver).
 
 ## (Opcional) ISO con VirtIO dentro + instalación mínima
 

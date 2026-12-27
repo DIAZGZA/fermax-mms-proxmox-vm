@@ -43,6 +43,13 @@ cat <<EON
 
 >> VM $VMID creada.
 
+DRIVERS VirtIO (2º CD) — recomendado para el disco virtio-scsi:
+  Descarga virtio-win.iso:
+    https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+  (o en Proxmox: local -> ISO Images -> Download from URL). Luego:
+    qm set $VMID -ide3 ${ISO_STORAGE}:iso/virtio-win.iso,media=cdrom
+  En la instalacion: Cargar controlador -> vioscsi\\w10\\x86 (y NetKVM\\w10\\x86 para red).
+
 SIGUIENTE (dongle USB, en el HOST Proxmox):
   1) Enchufa el dongle USB de Fermax en el servidor Proxmox.
   2) Localízalo:   lsusb
