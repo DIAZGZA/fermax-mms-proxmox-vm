@@ -45,7 +45,7 @@ cat <<EON
 
 DRIVERS VirtIO (2º CD) — recomendado para el disco virtio-scsi:
   Descarga virtio-win.iso:
-    https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+    https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso
   (o en Proxmox: local -> ISO Images -> Download from URL). Luego:
     qm set $VMID -ide3 ${ISO_STORAGE}:iso/virtio-win.iso,media=cdrom
   En la instalacion: Cargar controlador -> vioscsi\\w10\\x86 (y NetKVM\\w10\\x86 para red).

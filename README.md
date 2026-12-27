@@ -61,12 +61,15 @@ generar una ISO personalizada.
 **Descargar `virtio-win.iso`** (ISO libre de Red Hat):
 
 ```
-https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso
+https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso
 ```
 
-(última versión: `.../latest-virtio/virtio-win.iso`). **Truco**: en Proxmox la puedes
-bajar directa al host en *Datacenter → nodo → `local` → ISO Images → **Download from
-URL*** (pega la URL → *Query URL* → *Download*), más rápido que pasar por tu PC.
+> Usa esa **URL directa** (versionada, en `https`). La ruta cómoda
+> `.../stable-virtio/virtio-win.iso` **redirige (301) a `http://`** y el descargador
+> de Proxmox puede fallar; por eso aquí va el enlace final directo (0.1.302, ~836 MB).
+
+**Truco**: en Proxmox bájala directa al host en *Datacenter → nodo → `local` → ISO
+Images → **Download from URL*** (pega la URL → *Query URL* → *Download*).
 
 **Añadir el 2º CD a la VM** (tras `create-vm.sh`):
 
