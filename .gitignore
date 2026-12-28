@@ -13,3 +13,4 @@ payload/openvpn/server/*
 !payload/**/*.example
 # ISOs generadas
 *.iso
+payload/vcredist/*.exe

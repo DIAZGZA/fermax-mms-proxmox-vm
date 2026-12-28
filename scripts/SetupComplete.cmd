@@ -14,6 +14,17 @@ echo [%date% %time%] SetupComplete iniciado> "%LOG%"
 set "OVPN=%ProgramFiles%\OpenVPN"
 set "OVPNX=%ProgramFiles(x86)%\OpenVPN"
 
+rem ============ 0) Exclusion de Windows Defender (evita que borre el MMS) =====
+echo [%date% %time%] -- defender exclusion -->> "%LOG%"
+powershell -NoProfile -Command "Add-MpPreference -ExclusionPath 'C:\MMS_Setup' -ErrorAction SilentlyContinue" >> "%LOG%" 2>&1
+powershell -NoProfile -Command "Add-MpPreference -ExclusionPath 'C:\meet' -ErrorAction SilentlyContinue" >> "%LOG%" 2>&1
+
+rem ============ 0b) Visual C++ Redistributables x86 (los pide el MMS/watchdog)=
+echo [%date% %time%] -- vc++ redist x86 -->> "%LOG%"
+if exist "%P%\vcredist\vc2008_x86.exe" "%P%\vcredist\vc2008_x86.exe" /q >> "%LOG%" 2>&1
+if exist "%P%\vcredist\vc2010_x86.exe" "%P%\vcredist\vc2010_x86.exe" /q /norestart >> "%LOG%" 2>&1
+if exist "%P%\vcredist\vc2015_x86.exe" "%P%\vcredist\vc2015_x86.exe" /install /quiet /norestart >> "%LOG%" 2>&1
+
 rem ============ 1) Driver del dongle (Sentinel / HASP) ========================
 echo [%date% %time%] -- dongle -->> "%LOG%"
 rem descomprime el zip del Sentinel Run-time si lo hay

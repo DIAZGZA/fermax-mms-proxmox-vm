@@ -136,8 +136,14 @@ instalación mínima, **instale sola** el MMS, el driver del dongle y OpenVPN
 
 El script mete tu `payload/` en la ISO (`$OEM$` → `C:\MMS_Setup`) y Windows, al
 terminar de instalarse, ejecuta [`scripts/SetupComplete.cmd`](scripts/SetupComplete.cmd)
-que instala en silencio: **driver del dongle → OpenVPN (servicio en manual, con tus
+que instala en silencio: **exclusión de Windows Defender → Visual C++ Redistributables
+x86 (2008/2010/2015) → driver del dongle → OpenVPN (servicio en manual, con tus
 perfiles cliente/servidor) → MMS** (`srv_install.bat` o `setup.exe`).
+
+> **VC++ y antivirus**: el MMS/watchdog pide los **VC++ 2008/2010/2015 (x86)** o da
+> error de DLL faltante; el script los instala. Además añade una **exclusión de
+> Defender** para `C:\MMS_Setup` y `C:\meet`, porque el antivirus puede borrar el
+> ejecutable del MMS.
 
 > **Varios despliegues MMS**: si pones varias carpetas en `payload/mms/` (p. ej.
 > `CP_Torreblanca` y `Torreblanca50`), se **autoinstala una** (la primera) y las demás
@@ -151,6 +157,7 @@ Qué poner en `payload/` (software con licencia; **no** se sube a GitHub):
 | `payload/mms/` | El MEET MANAGEMENT SOFTWARE (idealmente con `srv_install.bat`). |
 | `payload/dongle/` | El driver del dongle USB (HASP/Sentinel): `.exe` o `.msi`. |
 | `payload/openvpn/` | `openvpn-*.msi` + perfiles en `client/` y config en `server/`. |
+| `payload/vcredist/` | VC++ x86: `vc2008_x86.exe`, `vc2010_x86.exe`, `vc2015_x86.exe`. |
 
 > Recuerda: el **dongle** es USB físico → pásalo por **USB passthrough** a la VM
 > (`qm set <VMID> -usb0 host=VENDOR:PRODUCT`). Y revisa `C:\MMS_Setup\setup.log` en la

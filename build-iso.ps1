@@ -136,7 +136,14 @@ if ($Payload) {
 # repack bootable (BIOS + UEFI)
 Info "Generando ISO final: $OutIso"
 $bdata = "2#p0,e,b`"$iso\boot\etfsboot.com`"#pEF,e,b`"$iso\efi\microsoft\boot\efisys.bin`""
-& $oscdimg.FullName -m -o -u2 -udfver102 -bootdata:$bdata "$iso" "$OutIso"
+# oscdimg escribe su progreso por stderr: lo tratamos como texto (no como error)
+# y comprobamos el codigo de salida real.
+$ErrorActionPreference = "Continue"
+& $oscdimg.FullName -m -o -u2 -udfver102 -bootdata:$bdata "$iso" "$OutIso" 2>&1 | ForEach-Object { "$_" }
+$rc = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($rc -ne 0) { throw "oscdimg devolvio codigo $rc" }
+if (-not (Test-Path $OutIso)) { throw "oscdimg no genero la ISO $OutIso" }
 
 Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
 Info "LISTO: $OutIso  (súbela a Proxmox -> local -> ISO Images y úsala en create-vm.sh)"
