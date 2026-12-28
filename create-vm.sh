@@ -24,6 +24,10 @@ OSTYPE="win10"                 # win10 o win7
 
 echo ">> Creando VM $VMID ($NAME): ${CORES} vCPU, ${MEM}MB RAM, ${DISK}GB disco"
 
+# NIC = e1000 (driver integrado en Windows). La ISO lleva VirtIO solo en boot.wim
+# (el instalador ve el disco virtio-scsi y el SO arranca), pero NO en la imagen del
+# SO, asi que la RED virtio no tendria driver. Con e1000 la red va de fabrica.
+# Si prefieres NIC virtio, instala NetKVM dentro de la VM y cambia a: --net0 virtio,...
 qm create "$VMID" \
   --name "$NAME" \
   --memory "$MEM" \
@@ -33,7 +37,7 @@ qm create "$VMID" \
   --machine q35 \
   --scsihw virtio-scsi-single \
   --scsi0 "${STORAGE}:${DISK}" \
-  --net0 virtio,bridge="$BRIDGE" \
+  --net0 e1000,bridge="$BRIDGE" \
   --ide2 "${ISO_STORAGE}:iso/${ISO},media=cdrom" \
   --boot "order=ide2;scsi0" \
   --vga std \

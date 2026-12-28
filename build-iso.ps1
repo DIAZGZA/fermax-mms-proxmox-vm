@@ -90,14 +90,22 @@ Add-Drivers $bootWim 2
 
 # install.wim: la(s) edición(es)
 $instWim = "$iso\sources\install.wim"
-$indexes = @()
-if ($ImageName) {
-  $indexes = (dism /Get-WimInfo /WimFile:"$instWim" | Select-String "Índice|Index" | ForEach-Object { ($_ -split ":")[1].Trim() })
+if (Test-Path $instWim) {
+  $indexes = @()
+  if ($ImageName) {
+    $indexes = (dism /Get-WimInfo /WimFile:"$instWim" | Select-String "Índice|Index" | ForEach-Object { ($_ -split ":")[1].Trim() })
+  } else {
+    $info = dism /Get-WimInfo /WimFile:"$instWim"
+    $indexes = ($info | Select-String '^\s*(Índice|Index)\s*:\s*(\d+)' | ForEach-Object { $_.Matches[0].Groups[2].Value })
+  }
+  foreach ($ix in $indexes) { Add-Drivers $instWim $ix }
+} elseif (Test-Path "$iso\sources\install.esd") {
+  Write-Warning "La ISO usa install.ESD (no install.wim): los drivers VirtIO van solo en boot.wim."
+  Write-Warning "El DISCO virtio-scsi se vera y el SO arrancara, pero la RED virtio no tendra driver."
+  Write-Warning "En la VM usa NIC e1000 (driver integrado), o instala NetKVM dentro de Windows."
 } else {
-  $info = dism /Get-WimInfo /WimFile:"$instWim"
-  $indexes = ($info | Select-String '^\s*(Índice|Index)\s*:\s*(\d+)' | ForEach-Object { $_.Matches[0].Groups[2].Value })
+  Write-Warning "No encuentro install.wim ni install.esd en sources\. Reviso la ISO de origen."
 }
-foreach ($ix in $indexes) { Add-Drivers $instWim $ix }
 
 Dismount-DiskImage -ImagePath (Resolve-Path $VirtioIso) | Out-Null
 
