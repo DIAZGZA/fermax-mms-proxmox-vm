@@ -37,21 +37,21 @@ sc config OpenVPNService start= demand >> "%LOG%" 2>&1
 sc config OpenVPNServiceInteractive start= demand >> "%LOG%" 2>&1
 
 rem ============ 3) MMS (Software de Gestion MEET) =============================
-rem  Si hay UN solo despliegue con srv_install.bat, lo instala. Si hay VARIOS
-rem  (p. ej. CP_Torreblanca y Torreblanca50) NO autoinstala, para no chocar
-rem  (mismo servicio/MySQL/puertos): ejecutas a mano el que quieras.
-echo [%date% %time%] -- mms -->> "%LOG%"
-set "N=0"
-set "ONE="
-if exist "%P%\mms\srv_install.bat" ( set /a N+=1 & set "ONE=%P%\mms" )
-for /d %%d in ("%P%\mms\*") do if exist "%%~d\srv_install.bat" ( set /a N+=1 & set "ONE=%%~d" )
-if "!N!"=="1" (
-  pushd "!ONE!" & call srv_install.bat >> "%LOG%" 2>&1 & popd
-  echo MMS instalado desde !ONE!>> "%LOG%"
-) else (
-  echo [!N! despliegues MMS] No autoinstalado para no chocar. Ejecuta a mano el srv_install.bat que quieras:>> "%LOG%"
-  for /d %%d in ("%P%\mms\*") do if exist "%%~d\srv_install.bat" echo    "%%~d\srv_install.bat">> "%LOG%"
+rem  AUTOINSTALA UN despliegue (el primero que encuentre con srv_install.bat).
+rem  Los demas quedan copiados en C:\MMS_Setup\mms\ para que el usuario
+rem  introduzca cada servidor despues, desde el propio MMS.
+echo [%date% %time%] -- mms (autoinstala uno; el resto lo introduces luego) -->> "%LOG%"
+set "DONE="
+if exist "%P%\mms\srv_install.bat" (
+  pushd "%P%\mms" & call srv_install.bat >> "%LOG%" 2>&1 & popd
+  set "DONE=%P%\mms"
 )
+for /d %%d in ("%P%\mms\*") do if not defined DONE if exist "%%~d\srv_install.bat" (
+  pushd "%%~d" & call srv_install.bat >> "%LOG%" 2>&1 & popd
+  set "DONE=%%~d"
+)
+if defined DONE ( echo MMS instalado automaticamente desde "!DONE!">> "%LOG%" ) else ( echo No se encontro srv_install.bat de MMS>> "%LOG%" )
+echo (Otros despliegues MMS quedan en %P%\mms\ para introducir cada servidor luego.)>> "%LOG%"
 
 echo [%date% %time%] SetupComplete terminado>> "%LOG%"
 endlocal

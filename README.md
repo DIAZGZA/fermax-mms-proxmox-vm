@@ -139,6 +139,11 @@ terminar de instalarse, ejecuta [`scripts/SetupComplete.cmd`](scripts/SetupCompl
 que instala en silencio: **driver del dongle → OpenVPN (servicio en manual, con tus
 perfiles cliente/servidor) → MMS** (`srv_install.bat` o `setup.exe`).
 
+> **Varios despliegues MMS**: si pones varias carpetas en `payload/mms/` (p. ej.
+> `CP_Torreblanca` y `Torreblanca50`), se **autoinstala una** (la primera) y las demás
+> quedan en `C:\MMS_Setup\mms\` para que **introduzcas cada servidor** después desde
+> el propio MMS.
+
 Qué poner en `payload/` (software con licencia; **no** se sube a GitHub):
 
 | Carpeta | Contenido |
