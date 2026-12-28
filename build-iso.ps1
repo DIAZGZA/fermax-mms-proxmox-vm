@@ -43,8 +43,14 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
   throw "Ejecuta PowerShell COMO ADMINISTRADOR (DISM monta imágenes)."
 }
 
-# localizar oscdimg
-$oscdimg = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\*\amd64\Oscdimg\oscdimg.exe","C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\*\x86\Oscdimg\oscdimg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+# localizar oscdimg (busqueda recursiva: vale con o sin carpeta de version,
+# y en Program Files / Program Files (x86); prefiere amd64)
+$adkRoots = @(
+  "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools",
+  "C:\Program Files\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools"
+) | Where-Object { Test-Path $_ }
+$oscdimg = $adkRoots | ForEach-Object { Get-ChildItem $_ -Recurse -Filter oscdimg.exe -ErrorAction SilentlyContinue } |
+  Sort-Object { $_.FullName -notmatch '\\amd64\\' } | Select-Object -First 1
 if (-not $oscdimg) { throw "No encuentro oscdimg.exe. Instala el Windows ADK (Deployment Tools)." }
 Info "oscdimg: $($oscdimg.FullName)"
 
